@@ -255,7 +255,8 @@ export function validateCatalog(input) {
     product.plans.forEach((plan) => {
       if (planIds.has(plan.id)) errors.push(`Plan duplicado en ${product.name}: ${plan.id}`);
       planIds.add(plan.id);
-      if (plan.availability !== 'paused' && plan.active && plan.price === null && !plan.options.length) {
+      // un producto archivado no se vende: no exige precio (así se puede archivar un «Nuevo producto» que quedó vacío)
+      if (product.active !== false && plan.availability !== 'paused' && plan.active && plan.price === null && !plan.options.length) {
         if (plan.availability !== 'on_request' && product.redemptionOnly !== true) {
           errors.push(`Falta precio u opciones en ${product.name} / ${plan.name}`);
         }
