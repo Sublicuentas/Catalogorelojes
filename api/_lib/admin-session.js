@@ -12,13 +12,18 @@ function secret() {
   return String(process.env.ADMIN_SESSION_SECRET || '');
 }
 
+// Espacios o saltos de línea al pegar el valor en Vercel no deben dejar a nadie afuera;
+// el usuario no distingue mayúsculas (el iPhone pone la primera letra en mayúscula).
+const limpio = (v) => String(v || '').replace(/^["'\s]+|["'\s]+$/g, '');
+
 export function adminIsConfigured() {
-  return Boolean(process.env.ADMIN_USER && process.env.ADMIN_PASS && secret());
+  return Boolean(limpio(process.env.ADMIN_USER) && limpio(process.env.ADMIN_PASS) && secret());
 }
 
 export function verifyAdminCredentials(user, password) {
   if (!adminIsConfigured()) return false;
-  return safeEqual(user, process.env.ADMIN_USER) && safeEqual(password, process.env.ADMIN_PASS);
+  return safeEqual(limpio(user).toLowerCase(), limpio(process.env.ADMIN_USER).toLowerCase())
+    && (safeEqual(password, process.env.ADMIN_PASS) || safeEqual(String(password || '').trim(), limpio(process.env.ADMIN_PASS)));
 }
 
 export function createAdminToken(user) {
