@@ -113,7 +113,8 @@
       if (c && c.a > 0.45) {
         var oscuroGris = lum(c) < 0.3 && esGris(c);
         // capa oscura semitransparente (sombra sobre una foto): se deja y su texto sigue claro
-        if (oscuroGris && (c.a < 0.92 || parseFloat(cs.opacity) < 0.95)) tipo = 'imagen';
+        var esCapa = (cs.position === 'absolute' || cs.position === 'fixed') && parseFloat(cs.opacity) < 0.95;
+        if (oscuroGris && (c.a < 0.92 || esCapa)) tipo = 'imagen';
         else tipo = oscuroGris ? 'oscuro' : 'claro-o-color';
       }
     }
