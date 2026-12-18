@@ -67,6 +67,8 @@
   /* Solo se recolorea el texto de elementos que tienen texto propio: si se pinta un contenedor,
      el color se hereda a tarjetas que pueden seguir oscuras. */
   function tieneTextoPropio(el) {
+    var tg = el.tagName;
+    if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA' || tg === 'BUTTON' || tg === 'OPTION') return true;
     for (var n = el.firstChild; n; n = n.nextSibling) {
       if (n.nodeType === 3 && n.nodeValue.trim()) return true;
     }
@@ -320,6 +322,8 @@
     T + '[data-sb-bg="control"]{background-color:' + CLARO.control + '!important}' +
     T + '[data-sb-c="texto"]{color:' + CLARO.texto + '!important}' +
     T + '[data-sb-c="suave"]{color:' + CLARO.textoSuave + '!important}' +
+    T + '[data-sb-c]::placeholder{color:' + CLARO.textoSuave + '!important;opacity:1}' +
+    T + 'select[data-sb-c] option{color:' + CLARO.texto + ';background:#fff}' +
     T + '[data-sb-b]{border-color:' + CLARO.borde + '!important}' +
     T + '[data-sb-f]{fill:' + CLARO.texto + '!important}' +
     T + '[data-sb-s]{stroke:' + CLARO.texto + '!important}';
