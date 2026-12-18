@@ -64,6 +64,15 @@
     return false;
   }
 
+  /* Solo se recolorea el texto de elementos que tienen texto propio: si se pinta un contenedor,
+     el color se hereda a tarjetas que pueden seguir oscuras. */
+  function tieneTextoPropio(el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3 && n.nodeValue.trim()) return true;
+    }
+    return false;
+  }
+
   /* ¿Tiene una foto (o capa sobre foto) posicionada que lo cubre casi todo? Ej.: el banner del
      inicio, que es una <img> absoluta detrás del texto. Entonces su texto se deja como está. */
   function tieneFotoDeFondo(el) {
@@ -133,6 +142,7 @@
     var bg = parseRGB(cs.backgroundColor);
     var fondoPropio = fondoDe(el);
     var yaPintado = el.hasAttribute('data-sb-bg');
+    if (yaPintado && el !== document.body && el !== document.documentElement && tieneFotoDeFondo(el)) { el.removeAttribute('data-sb-bg'); yaPintado = false; fondoPropio = 'imagen'; el.__subliFondo = 'imagen'; }
     if (fondoPropio === 'oscuro' && bg && !yaPintado && !esRecuadroDeImagen(el)) {
       var L = lum(bg);
       var nuevo = L < 0.105 ? 'fondo' : (L < 0.17 ? 'tarjeta' : 'control');
@@ -143,7 +153,7 @@
     var detras = fondoEfectivo(el);
     var detrasAhoraClaro = detras.tipo === 'oscuro' && !esRecuadroDeImagen(detras.el);
     if (detrasAhoraClaro) {
-      var fg = el.hasAttribute('data-sb-c') ? null : parseRGB(cs.color);
+      var fg = (el.hasAttribute('data-sb-c') || !tieneTextoPropio(el)) ? null : parseRGB(cs.color);
       if (fg && fg.a > 0.2 && esGris(fg)) {
         var lf = lum(fg);
         if (lf > 0.72) poner(el, 'color', 'texto');
@@ -170,6 +180,8 @@
   function pasada(raiz) {
     if (!claro) return;
     var lista = (raiz || document.body).querySelectorAll('*');
+    // pasada completa: se vuelve a clasificar todo (al cargar, las tarjetas aún no tienen su tamaño final)
+    if (!raiz) { for (var z = 0; z < lista.length; z++) lista[z].__subliFondo = undefined; }
     if (raiz && raiz.nodeType === 1) recolorear(raiz);
     for (var i = 0; i < lista.length; i++) recolorear(lista[i]);
     // html/body
