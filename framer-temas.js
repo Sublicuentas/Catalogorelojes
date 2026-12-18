@@ -87,7 +87,12 @@
     else if (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'CANVAS') tipo = 'imagen';
     else {
       var c = parseRGB(cs.backgroundColor);
-      if (c && c.a > 0.45) tipo = (lum(c) < 0.3 && esGris(c)) ? 'oscuro' : 'claro-o-color';
+      if (c && c.a > 0.45) {
+        var oscuroGris = lum(c) < 0.3 && esGris(c);
+        // capa oscura semitransparente (sombra sobre una foto): se deja y su texto sigue claro
+        if (oscuroGris && c.a < 0.92) tipo = 'imagen';
+        else tipo = oscuroGris ? 'oscuro' : 'claro-o-color';
+      }
     }
     el.__subliFondo = tipo;
     return tipo;
