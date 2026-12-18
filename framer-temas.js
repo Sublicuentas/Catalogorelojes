@@ -57,6 +57,7 @@
      los logos de las apps están pensados para fondo oscuro. */
   function esRecuadroDeImagen(el) {
     if (el.children.length > 3) return false;
+    if ((el.textContent || '').trim().length > 1) return false; // tiene texto: es una tarjeta, no un recuadro de logo
     for (var i = 0; i < el.children.length; i++) {
       var t = el.children[i].tagName;
       if (t === 'IMG' || t === 'PICTURE' || t === 'VIDEO') return true;
@@ -108,7 +109,7 @@
     if (el.hasAttribute('data-sb-bg')) { el.__subliFondo = 'oscuro'; return 'oscuro'; }
     var cs = getComputedStyle(el), tipo = null;
     if (el !== document.body && el !== document.documentElement && tieneFotoDeFondo(el)) { el.__subliFondo = 'imagen'; return 'imagen'; }
-    if (cs.backgroundImage && cs.backgroundImage !== 'none' && /url\(/.test(cs.backgroundImage)) tipo = 'imagen';
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') tipo = 'imagen'; // foto o degradado: su texto se deja
     else if (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'CANVAS') tipo = 'imagen';
     else {
       var c = parseRGB(cs.backgroundColor);
