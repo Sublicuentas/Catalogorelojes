@@ -64,11 +64,39 @@
     return false;
   }
 
+  /* ¿Tiene una foto (o capa sobre foto) posicionada que lo cubre casi todo? Ej.: el banner del
+     inicio, que es una <img> absoluta detrás del texto. Entonces su texto se deja como está. */
+  function tieneFotoDeFondo(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width < 120 || r.height < 80) return false;
+    var area = r.width * r.height, cand = [];
+    for (var i = 0; i < el.children.length; i++) {
+      cand.push(el.children[i]);
+      var c = el.children[i].children;
+      for (var j = 0; j < c.length && j < 6; j++) cand.push(c[j]);
+    }
+    for (var k = 0; k < cand.length; k++) {
+      var h = cand[k], tag = h.tagName;
+      var cs = getComputedStyle(h);
+      if (cs.position !== 'absolute' && cs.position !== 'fixed' && tag !== 'IMG' && tag !== 'VIDEO') continue;
+      var esFoto = tag === 'IMG' || tag === 'VIDEO' || tag === 'PICTURE' ||
+        (cs.backgroundImage && /url\(/.test(cs.backgroundImage)) ||
+        (h.children.length <= 2 && h.querySelector && h.querySelector(':scope > img, :scope > picture, :scope > video'));
+      if (!esFoto) continue;
+      var hr = h.getBoundingClientRect();
+      var w = Math.min(hr.right, r.right) - Math.max(hr.left, r.left);
+      var hh = Math.min(hr.bottom, r.bottom) - Math.max(hr.top, r.top);
+      if (w > 0 && hh > 0 && (w * hh) / area > 0.7) return true;
+    }
+    return false;
+  }
+
   /* Clasifica el fondo propio del elemento: 'imagen', 'oscuro', 'claro-o-color', o null (transparente). */
   function fondoDe(el) {
     if (el.__subliFondo !== undefined) return el.__subliFondo;
     if (el.hasAttribute('data-sb-bg')) { el.__subliFondo = 'oscuro'; return 'oscuro'; }
     var cs = getComputedStyle(el), tipo = null;
+    if (el !== document.body && el !== document.documentElement && tieneFotoDeFondo(el)) { el.__subliFondo = 'imagen'; return 'imagen'; }
     if (cs.backgroundImage && cs.backgroundImage !== 'none' && /url\(/.test(cs.backgroundImage)) tipo = 'imagen';
     else if (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'CANVAS') tipo = 'imagen';
     else {
