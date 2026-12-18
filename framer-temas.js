@@ -40,29 +40,15 @@
   function esGris(c) { return sat(c) < 0.18; }
 
   /* ---------- Estado ---------- */
-  var tocados = new Set();           // elementos con estilos puestos por este script
   var claro = false;
   var programado = false;
 
+  /* Se marca cada elemento con un atributo data-sb-*; una hoja de estilos activa solo en
+     html[data-subli-tema="claro"] pone los colores. Framer/React reescriben style y class al
+     cambiar de variante, pero no tocan estos atributos, así que el tema no se pierde. */
+  var ATTR = { 'background-color': 'data-sb-bg', 'color': 'data-sb-c', 'border-color': 'data-sb-b', 'fill': 'data-sb-f', 'stroke': 'data-sb-s' };
   function poner(el, prop, valor) {
-    if (!el.__subliOrig) el.__subliOrig = {};
-    if (!(prop in el.__subliOrig)) {
-      el.__subliOrig[prop] = [el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)];
-    }
-    el.style.setProperty(prop, valor, 'important');
-    tocados.add(el);
-  }
-  function restaurarTodo() {
-    tocados.forEach(function (el) {
-      var o = el.__subliOrig || {};
-      Object.keys(o).forEach(function (prop) {
-        if (o[prop][0]) el.style.setProperty(prop, o[prop][0], o[prop][1]);
-        else el.style.removeProperty(prop);
-      });
-      el.__subliOrig = null;
-      el.__subliFondo = undefined;
-    });
-    tocados.clear();
+    if (el.getAttribute(ATTR[prop]) !== valor) el.setAttribute(ATTR[prop], valor);
   }
 
   function esPropio(el) { return el.closest && el.closest('#subli-temas-ui, #subli-nieve, #subli-luces'); }
@@ -81,7 +67,7 @@
   /* Clasifica el fondo propio del elemento: 'imagen', 'oscuro', 'claro-o-color', o null (transparente). */
   function fondoDe(el) {
     if (el.__subliFondo !== undefined) return el.__subliFondo;
-    if (el.__subliOrig && 'background-color' in el.__subliOrig) { el.__subliFondo = 'oscuro'; return 'oscuro'; }
+    if (el.hasAttribute('data-sb-bg')) { el.__subliFondo = 'oscuro'; return 'oscuro'; }
     var cs = getComputedStyle(el), tipo = null;
     if (cs.backgroundImage && cs.backgroundImage !== 'none' && /url\(/.test(cs.backgroundImage)) tipo = 'imagen';
     else if (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'CANVAS') tipo = 'imagen';
@@ -90,7 +76,7 @@
       if (c && c.a > 0.45) {
         var oscuroGris = lum(c) < 0.3 && esGris(c);
         // capa oscura semitransparente (sombra sobre una foto): se deja y su texto sigue claro
-        if (oscuroGris && c.a < 0.92) tipo = 'imagen';
+        if (oscuroGris && (c.a < 0.92 || parseFloat(cs.opacity) < 0.95)) tipo = 'imagen';
         else tipo = oscuroGris ? 'oscuro' : 'claro-o-color';
       }
     }
@@ -118,10 +104,10 @@
     // 1) Fondo propio oscuro → claro
     var bg = parseRGB(cs.backgroundColor);
     var fondoPropio = fondoDe(el);
-    var yaPintado = el.__subliOrig && ('background-color' in el.__subliOrig);
+    var yaPintado = el.hasAttribute('data-sb-bg');
     if (fondoPropio === 'oscuro' && bg && !yaPintado && !esRecuadroDeImagen(el)) {
       var L = lum(bg);
-      var nuevo = L < 0.105 ? CLARO.fondo : (L < 0.17 ? CLARO.tarjeta : CLARO.control);
+      var nuevo = L < 0.105 ? 'fondo' : (L < 0.17 ? 'tarjeta' : 'control');
       poner(el, 'background-color', nuevo);
     }
 
@@ -129,25 +115,26 @@
     var detras = fondoEfectivo(el);
     var detrasAhoraClaro = detras.tipo === 'oscuro' && !esRecuadroDeImagen(detras.el);
     if (detrasAhoraClaro) {
-      var fg = parseRGB(cs.color);
+      var fg = el.hasAttribute('data-sb-c') ? null : parseRGB(cs.color);
       if (fg && fg.a > 0.2 && esGris(fg)) {
         var lf = lum(fg);
-        if (lf > 0.72) poner(el, 'color', CLARO.texto);
-        else if (lf > 0.38) poner(el, 'color', CLARO.textoSuave);
+        if (lf > 0.72) poner(el, 'color', 'texto');
+        else if (lf > 0.38) poner(el, 'color', 'suave');
       }
       // íconos SVG blancos (menú hamburguesa, flechas)
       if (tag === 'svg' || tag === 'path' || tag === 'circle' || tag === 'rect' || tag === 'line' || tag === 'polyline' || tag === 'polygon') {
         ['fill', 'stroke'].forEach(function (p) {
+          if (el.hasAttribute(ATTR[p])) return;
           var v = parseRGB(cs[p]);
-          if (v && v.a > 0.2 && esGris(v) && lum(v) > 0.72) poner(el, p, CLARO.texto);
+          if (v && v.a > 0.2 && esGris(v) && lum(v) > 0.72) poner(el, p, 'texto');
         });
       }
     }
 
     // 3) Bordes oscuros → gris claro
     if (cs.borderTopWidth !== '0px' || cs.borderBottomWidth !== '0px' || cs.borderLeftWidth !== '0px') {
-      var bc = parseRGB(cs.borderTopColor) || parseRGB(cs.borderLeftColor);
-      if (bc && bc.a > 0.2 && esGris(bc) && lum(bc) < 0.45) poner(el, 'border-color', CLARO.borde);
+      var bc = el.hasAttribute('data-sb-b') ? null : (parseRGB(cs.borderTopColor) || parseRGB(cs.borderLeftColor));
+      if (bc && bc.a > 0.2 && esGris(bc) && lum(bc) < 0.45) poner(el, 'border-color', 'borde');
     }
     // Separadores hechos con box-shadow inset oscuro: se dejan; el contraste ya cambia.
   }
@@ -158,10 +145,7 @@
     if (raiz && raiz.nodeType === 1) recolorear(raiz);
     for (var i = 0; i < lista.length; i++) recolorear(lista[i]);
     // html/body
-    [document.documentElement, document.body].forEach(function (el) {
-      var c = parseRGB(getComputedStyle(el).backgroundColor);
-      if (!c || c.a < 0.45 || (lum(c) < 0.3 && esGris(c))) poner(el, 'background-color', CLARO.fondo);
-    });
+    [document.documentElement, document.body].forEach(function (el) { poner(el, 'background-color', 'fondo'); });
   }
 
   var pendientes = new Set();
@@ -213,7 +197,6 @@
       observador.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     } else {
       observador.disconnect();
-      restaurarTodo();
     }
     actualizarUI();
   }
@@ -289,7 +272,17 @@
   }
 
   /* ---------- Interfaz (botón flotante) ---------- */
-  var css = '' +
+  var T = 'html[data-subli-tema="claro"] ';
+  var cssTema =
+    T + '[data-sb-bg="fondo"]{background-color:' + CLARO.fondo + '!important}' +
+    T + '[data-sb-bg="tarjeta"]{background-color:' + CLARO.tarjeta + '!important}' +
+    T + '[data-sb-bg="control"]{background-color:' + CLARO.control + '!important}' +
+    T + '[data-sb-c="texto"]{color:' + CLARO.texto + '!important}' +
+    T + '[data-sb-c="suave"]{color:' + CLARO.textoSuave + '!important}' +
+    T + '[data-sb-b]{border-color:' + CLARO.borde + '!important}' +
+    T + '[data-sb-f]{fill:' + CLARO.texto + '!important}' +
+    T + '[data-sb-s]{stroke:' + CLARO.texto + '!important}';
+  var css = cssTema +
     '#subli-temas-ui{position:fixed;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;gap:6px;padding:5px;border-radius:999px;background:#ffffff;border:1px solid #e2e2e6;box-shadow:0 4px 14px rgba(0,0,0,.18);font-family:Inter,system-ui,Arial,sans-serif}' +
     'html[data-subli-tema="oscuro"] #subli-temas-ui{background:#1f1f22;border-color:#3a3a40}' +
     '#subli-temas-ui button{all:unset;box-sizing:border-box;width:38px;height:38px;border-radius:999px;display:grid;place-items:center;cursor:pointer;font-size:18px;line-height:1;color:#16161a}' +
